@@ -1,30 +1,94 @@
-// This is a basic Flutter widget test.
+// Widget tests that follow the app flow:
+// AuthGate -> LoginScreen -> RegisterScreen -> (MainScreen after sign-in).
 //
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+// These tests only use screens and actions that do not call Firebase,
+// because tests do not run main() and Firebase is never initialized.
+// Validation fails before any FirebaseAuth call is made.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:neoda_navigation_app/main.dart';
+import 'package:neoda_navigation_app/login_screen.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const StudentApp());
+  Widget buildLogin() => const MaterialApp(home: LoginScreen());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('Login screen shows the form', (WidgetTester tester) async {
+    await tester.pumpWidget(buildLogin());
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    expect(find.text('Login'), findsWidgets);
+    expect(find.widgetWithText(TextFormField, 'Email'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Password'), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, 'Login'), findsOneWidget);
+    expect(find.text('Create an account'), findsOneWidget);
+  });
+
+  testWidgets('Empty login shows validation messages',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(buildLogin());
+
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Enter your email address.'), findsOneWidget);
+    expect(find.text('Enter your password.'), findsOneWidget);
+  });
+
+  testWidgets('Create an account opens the Register screen',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(buildLogin());
+
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Register'), findsWidgets);
+    expect(
+      find.widgetWithText(TextFormField, 'Confirm Password'),
+      findsOneWidget,
+    );
+    expect(find.text('Back to Login'), findsOneWidget);
+  });
+
+  testWidgets('Register rejects mismatched passwords',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(buildLogin());
+
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'student@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      '123456',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Confirm Password'),
+      '654321',
+    );
+
+    final registerButton = find.widgetWithText(ElevatedButton, 'Register');
+    await tester.ensureVisible(registerButton);
+    await tester.tap(registerButton);
+    await tester.pump();
+
+    expect(find.text('Passwords do not match.'), findsOneWidget);
+  });
+
+  testWidgets('Back to Login returns to the Login screen',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(buildLogin());
+
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+
+    final back = find.text('Back to Login');
+    await tester.ensureVisible(back);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(ElevatedButton, 'Login'), findsOneWidget);
   });
 }
